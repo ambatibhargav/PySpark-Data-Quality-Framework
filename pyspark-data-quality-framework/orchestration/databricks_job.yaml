@@ -1,0 +1,60 @@
+# Databricks Job definition (Asset Bundles format) - template.
+#
+# Deploy with the Databricks CLI from a bundle project:
+#   databricks bundle deploy -t dev
+# or recreate the same settings in the Jobs UI. Workspace-specific values
+# (catalog names, notification email, cluster policy) are placeholders -
+# replace them; never commit real secrets or personal emails.
+#
+# The DQ task runs first and must succeed before publish: if the gate
+# raises, the job fails, alerts fire, and downstream tasks do not run.
+
+resources:
+  jobs:
+    orders_data_quality_gate:
+      name: orders-data-quality-gate
+      description: Config-driven data-quality checks before publishing orders
+      tags:
+        team: data-engineering
+        domain: orders
+        purpose: data-quality
+
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"  # daily 06:00
+        timezone_id: Europe/London
+        pause_status: PAUSED  # unpause deliberately after first manual run
+
+      email_notifications:
+        on_failure:
+          - data-team@example.com  # placeholder - use a team alias
+        no_alert_for_skipped_runs: true
+
+      job_clusters:
+        - job_cluster_key: dq_cluster
+          new_cluster:
+            spark_version: 15.4.x-scala2.12  # pin an LTS runtime; review quarterly
+            node_type_id: Standard_DS3_v2    # Azure node type; adapt per cloud
+            num_workers: 2                   # DQ aggregations are light; scale to data size
+            data_security_mode: SINGLE_USER  # Unity Catalog compatible
+            custom_tags:
+              purpose: data-quality
+
+      tasks:
+        - task_key: run_dq_checks
+          job_cluster_key: dq_cluster
+          spark_python_task:
+            python_file: ../examples/spark_pipeline.py
+            source: WORKSPACE
+          timeout_seconds: 1800
+          max_retries: 1
+
+        - task_key: publish_orders
+          depends_on:
+            - task_key: run_dq_checks
+          job_cluster_key: dq_cluster
+          spark_python_task:
+            # Placeholder: your MERGE / silver-gold load script.
+            python_file: ../examples/spark_pipeline.py
+            source: WORKSPACE
+          timeout_seconds: 3600
+          max_retries: 1

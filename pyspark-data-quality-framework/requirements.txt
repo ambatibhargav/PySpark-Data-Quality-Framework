@@ -1,0 +1,5 @@
+# Core runtime dependency (YAML config loading).
+# PySpark is intentionally NOT listed: it is preinstalled on Databricks,
+# and the pure-Python engine + tests must stay fast and JVM-free in CI.
+# For local Spark experiments: pip install "pyspark>=3.5" (needs a JVM).
+PyYAML>=6.0

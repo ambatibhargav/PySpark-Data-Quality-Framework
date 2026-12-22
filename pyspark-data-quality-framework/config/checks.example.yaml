@@ -1,0 +1,107 @@
+# Example data-quality config for the synthetic orders dataset.
+#
+# How to read this file:
+#   dataset   - logical name written to the audit table
+#   checks[]  - one entry per rule; `id` must be unique and stable over time
+#               (renaming an id breaks trend reporting, so treat ids as API)
+#   severity  - error = block publishing | warn = publish + alert | info = record
+#   params    - check-specific settings; thresholds are percentages (0-100)
+#
+# No secrets belong in this file. Connection strings / credentials come from
+# the orchestrator's secret store (Airflow Connections, Databricks secret
+# scopes, GitHub Actions secrets) via environment variables.
+
+dataset: orders
+
+checks:
+  # --- Completeness: the primary key and money column must never be null.
+  - id: orders_key_columns_not_null
+    type: not_null
+    severity: error
+    params:
+      columns: [order_id, customer_id, amount_gbp]
+      max_null_pct: 0
+
+  # --- Uniqueness: one row per order. Duplicates double-count revenue.
+  - id: orders_no_duplicate_order_id
+    type: no_duplicates
+    severity: error
+    params:
+      key_columns: [order_id]
+      max_duplicate_pct: 0
+
+  # --- Schema: catch upstream renames/type changes before joins break.
+  - id: orders_schema
+    type: schema
+    severity: error
+    params:
+      expected_columns:
+        order_id: string
+        customer_id: string
+        order_date: date
+        amount_gbp: float
+        status: string
+      allow_extra_columns: true
+      max_type_error_pct: 0
+
+  # --- Referential integrity: every order must belong to a known customer.
+  #     `reference: customers` is resolved at runtime from reference data
+  #     (locally: --reference customers=data/sample_customers.csv:customer_id;
+  #      on Spark: reference_dfs={"customers": customers_df}).
+  #     Severity is warn here to demonstrate the gate: the sample data has
+  #     one orphan (C999), so the demo run reports WARN but still passes.
+  - id: orders_customer_exists
+    type: referential_integrity
+    severity: warn
+    params:
+      column: customer_id
+      reference: customers
+      max_orphan_pct: 5
+
+  # --- Freshness: newest order must be recent. reference_time is pinned so
+  #     the demo is deterministic; in production omit it to use "now".
+  - id: orders_freshness
+    type: freshness
+    severity: error
+    params:
+      timestamp_column: order_date
+      max_age_hours: 72
+      reference_time: "2026-12-18T09:00:00+00:00"
+
+  # --- Reconciliation: control totals from the source system.
+  #     In production these come from a manifest/control file, not YAML.
+  - id: orders_reconciliation
+    type: reconciliation
+    severity: error
+    params:
+      expected_row_count: 12
+      sum_column: amount_gbp
+      expected_sum: 2517.66
+      tolerance_pct: 0.1
+
+  # --- Value range: no negative or absurd order amounts.
+  - id: orders_amount_range
+    type: value_range
+    severity: error
+    params:
+      column: amount_gbp
+      min_value: 0
+      max_value: 10000
+      max_violation_pct: 0
+
+  # --- Domain: status must be one of the known lifecycle states.
+  - id: orders_status_domain
+    type: allowed_values
+    severity: warn
+    params:
+      column: status
+      allowed_values: [pending, completed, cancelled, refunded]
+      max_invalid_pct: 0
+
+  # --- Volume: an empty extract is a failed load, not "a quiet day".
+  - id: orders_row_count
+    type: row_count
+    severity: error
+    params:
+      min_rows: 1
+      max_rows: 1000000

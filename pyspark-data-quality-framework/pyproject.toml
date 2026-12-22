@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyspark-data-quality-framework"
+version = "0.1.0"
+description = "Config-driven data-quality framework: pure-Python checks with a PySpark adapter, audit tables and pipeline gating"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Bhargav Ambati" }]
+keywords = ["data-quality", "pyspark", "databricks", "etl", "data-governance"]
+dependencies = [
+    # Only runtime dependency of the core engine (YAML config loading).
+    # JSON configs work with the standard library alone.
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# On Databricks, PySpark is preinstalled - do not pip-install it there.
+spark = ["pyspark>=3.5"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+dq-check = "dq_framework.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

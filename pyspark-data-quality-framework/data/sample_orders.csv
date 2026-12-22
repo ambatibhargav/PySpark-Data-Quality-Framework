@@ -1,0 +1,13 @@
+order_id,customer_id,order_date,amount_gbp,status
+ORD-1001,C001,2026-12-15,129.99,completed
+ORD-1002,C002,2026-12-15,49.50,completed
+ORD-1003,C003,2026-12-16,899.00,completed
+ORD-1004,C001,2026-12-16,25.00,pending
+ORD-1005,C004,2026-12-16,310.75,completed
+ORD-1006,C005,2026-12-17,59.99,completed
+ORD-1007,C002,2026-12-17,149.00,cancelled
+ORD-1008,C003,2026-12-17,79.95,completed
+ORD-1009,C004,2026-12-17,499.99,pending
+ORD-1010,C001,2026-12-17,19.99,completed
+ORD-1011,C005,2026-12-17,230.00,completed
+ORD-1012,C999,2026-12-17,64.50,completed
